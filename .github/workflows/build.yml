@@ -108,7 +108,8 @@ jobs:
       - name: Verify driver landed in the -dev package
         run: |
           set -euo pipefail
-          dev=$(ls out/noble/golang-github-containers-storage-dev_*+bcachefs1_all.deb)
+          rev=$(cat packaging/deb-revision)
+          dev=$(ls out/noble/golang-github-containers-storage-dev_*+bcachefs${rev:?}_all.deb)
           contents=$(dpkg-deb -c "$dev")
           # Here-strings, never `echo ... | grep -q`: grep -q exits on first match,
           # echo dies of SIGPIPE, and pipefail then reports the whole pipeline as
@@ -132,7 +133,8 @@ jobs:
       - name: Verify bcachefs is linked into the podman binary
         run: |
           set -euo pipefail
-          deb=$(ls out/noble/podman_*+bcachefs1_${{ matrix.arch }}.deb)
+          rev=$(cat packaging/deb-revision)
+          deb=$(ls out/noble/podman_*+bcachefs${rev:?}_${{ matrix.arch }}.deb)
           dpkg-deb --fsys-tarfile "$deb" | tar -xO ./usr/bin/podman > /tmp/podman-bin
           grep -qaF "${DRIVER_SYMBOL:?}" /tmp/podman-bin \
             || { echo "bcachefs driver not linked into $deb"; exit 1; }
@@ -161,7 +163,8 @@ jobs:
       - name: Verify bcachefs and the auth-scope fix are linked into podman
         run: |
           set -euo pipefail
-          deb=$(ls out/resolute/podman_*+bcachefs2_${{ matrix.arch }}.deb)
+          rev=$(cat packaging/deb-revision)
+          deb=$(ls out/resolute/podman_*+bcachefs${rev:?}_${{ matrix.arch }}.deb)
           dpkg-deb --fsys-tarfile "$deb" | tar -xO ./usr/bin/podman > /tmp/podman-bin
           grep -qaF "${DRIVER_SYMBOL:?}" /tmp/podman-bin \
             || { echo "bcachefs driver not linked into $deb"; exit 1; }
@@ -188,7 +191,8 @@ jobs:
       - name: Verify driver landed in the -dev package
         run: |
           set -euo pipefail
-          dev=$(ls out/trixie/golang-github-containers-storage-dev_*+bcachefs1_all.deb)
+          rev=$(cat packaging/deb-revision)
+          dev=$(ls out/trixie/golang-github-containers-storage-dev_*+bcachefs${rev:?}_all.deb)
           contents=$(dpkg-deb -c "$dev")
           for f in drivers/bcachefs/bcachefs.go \
                    drivers/register/register_bcachefs.go \
@@ -209,7 +213,8 @@ jobs:
       - name: Verify bcachefs and the auth-scope fix are linked into podman
         run: |
           set -euo pipefail
-          deb=$(ls out/trixie/podman_*+bcachefs2_${{ matrix.arch }}.deb)
+          rev=$(cat packaging/deb-revision)
+          deb=$(ls out/trixie/podman_*+bcachefs${rev:?}_${{ matrix.arch }}.deb)
           dpkg-deb --fsys-tarfile "$deb" | tar -xO ./usr/bin/podman > /tmp/podman-bin
           grep -qaF "${DRIVER_SYMBOL:?}" /tmp/podman-bin \
             || { echo "bcachefs driver not linked into $deb"; exit 1; }

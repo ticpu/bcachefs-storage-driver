@@ -1,6 +1,6 @@
 name: release
 
-# Cut a release by pushing a tag: `git tag v5.7.0-bcachefs1 && git push --tags`.
+# Cut a release by pushing a signed tag: `git tag -s vX.Y.Z && git push --tags`.
 # The packages are (re)built and verified by the same pipeline CI uses, then the
 # .deb / .pkg.tar.zst files are attached to a GitHub Release. workflow_dispatch
 # allows a manual run against an explicit tag.

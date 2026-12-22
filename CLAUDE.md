@@ -16,6 +16,7 @@ driver/deferredremove.go    DeferredRemove(), applied only to storage >= 1.59
 driver/changes_full*.go     full-tree diff, one variant per walker generation
 packaging/apply-driver.sh   overlays driver/ onto an unpacked storage tree
 packaging/patches/          distro patches that are not about the driver
+packaging/deb-revision      the N in every deb's +bcachefsN
 packaging/arch/             PKGBUILD + storage.conf.d drop-in
 packaging/noble/            Containerfiles + a v1.51-specific driver copy
 packaging/resolute/         Containerfiles only
@@ -151,8 +152,7 @@ a cross-repo blob mount provokes, which breaks `podman push` against GitLab. It
 is here because this repository is where the affected hosts get their podman.
 
 Trixie and resolute build a patched `golang-github-containers-image` from
-`Containerfile.image` and link podman against it, which is why their podman
-carries `+bcachefs2` while noble stays at `+bcachefs1`. Noble is untouched: its
+`Containerfile.image` and link podman against it. Noble is untouched: its
 containers/image is far enough back that the port stops being mechanical, and
 nobody there has hit the bug.
 
@@ -163,13 +163,18 @@ resolute `iterateAuthHeader`, and the single file becomes two that drift. If a
 future suite fails to apply it, cut context further before copying the file.
 
 **Drop it when [PR 1130](https://github.com/podman-container-tools/container-libs/pull/1130)
-merges and reaches both suites.** Then `Containerfile.image` goes, the podman
-suffix returns to `+bcachefs1`, and `AUTH_SCOPE_SYMBOL` comes out of `build.yml`.
+merges and reaches both suites.** Then `Containerfile.image` goes and
+`AUTH_SCOPE_SYMBOL` comes out of `build.yml`.
 Check it in the same pass as the rest of "Checking upstream" below.
 
 ## Debian/Ubuntu: version ordering does not protect these packages
 
-The `+bcachefs1` suffix only outranks the archive while the base version matches;
+`packaging/deb-revision` is the N in every deb's `+bcachefsN`, read by each
+Containerfile and by the checks in `build.yml`. Bump it in any release that
+changes what a deb contains: a rebuilt deb under an already-published version is
+rejected by reprepro (same version, different checksum) and never offered by apt.
+
+The `+bcachefsN` suffix only outranks the archive while the base version matches;
 a later archive revision (`5.7.0+ds2-3build2` vs `...-3build1+bcachefs1`) sorts
 *above* it, and an upgrade then silently installs an unpatched podman, which
 refuses to start against a `bcachefs` storage.conf.

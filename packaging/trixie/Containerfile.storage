@@ -20,6 +20,7 @@ FROM builder-base AS builder-deps
 RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
 
 WORKDIR /build
+COPY packaging/deb-revision /build/deb-revision
 RUN apt-get update \
     && apt-get source golang-github-containers-storage \
     && mk-build-deps -i -t 'apt-get -y --no-install-recommends' golang-github-containers-storage-*/debian/control \
@@ -44,7 +45,7 @@ ENV DEBEMAIL=jeromepoulin@gmail.com \
 RUN set -e && \
     cd golang-github-containers-storage-* && \
     /build/apply-driver.sh --strip-tests . /build/driver && \
-    debchange --newversion "$(dpkg-parsechangelog -S Version)+bcachefs1" \
+    debchange --newversion "$(dpkg-parsechangelog -S Version)+bcachefs$(cat /build/deb-revision)" \
         --distribution trixie \
         "Add bcachefs storage driver with COW-aware diff" && \
     dpkg-buildpackage -us -uc -b

@@ -25,6 +25,7 @@ FROM builder-base AS builder-deps
 RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.sources
 
 WORKDIR /build
+COPY packaging/deb-revision /build/deb-revision
 RUN apt-get update \
     && apt-get source golang-github-containers-image \
     && mk-build-deps -i -t 'apt-get -y --no-install-recommends' golang-github-containers-image-*/debian/control \
@@ -50,7 +51,7 @@ RUN set -e && \
     cp /build/multiscope-auth-scope.patch debian/patches/ && \
     echo multiscope-auth-scope.patch >> debian/patches/series && \
     quilt push -a && \
-    debchange --newversion "$(dpkg-parsechangelog -S Version)+bcachefs1" \
+    debchange --newversion "$(dpkg-parsechangelog -S Version)+bcachefs$(cat /build/deb-revision)" \
         --distribution trixie \
         "Parse multi-scope insufficient_scope challenges" && \
     dpkg-buildpackage -us -uc -b

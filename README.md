@@ -85,11 +85,11 @@ them by glob:
 ```bash
 podman build -f packaging/resolute/Containerfile.storage -o out/resolute/ .
 podman build -f packaging/resolute/Containerfile.podman  -o out/resolute/ .
-sudo dpkg -i out/resolute/podman_*+bcachefs1_*.deb
+sudo dpkg -i out/resolute/podman_*+bcachefs*_*.deb
 ```
 
 A hand-installed deb needs `apt-mark hold podman podman-docker` afterwards. The
-`+bcachefs1` suffix only outranks the archive while the base version matches; a
+`+bcachefsN` suffix only outranks the archive while the base version matches; a
 later archive revision sorts above it and an unheld upgrade silently installs an
 unpatched podman, which then refuses to start against a `bcachefs` storage.conf.
 The package repository below removes that requirement — it pins these packages
