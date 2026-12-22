@@ -333,8 +333,11 @@ skew is reported as a non-fatal warning rather than swallowed.
   matching, here-strings instead of `echo |`, and `-a` on binaries.
 - `bcachefs subvolume list` prints paths that do not exist under a *subdirectory*
   mount: it builds paths relative to the enclosing subvolume root rather than the
-  mount point. Cosmetic, seen in bcachefs-tools 1.38.8; the driver ioctls absolute
-  paths and is unaffected.
+  mount point. Cosmetic, seen in bcachefs-tools 1.38.8; the driver names paths
+  relative to an opened directory fd and is unaffected.
+- Since bcachefs 1.40.2 the subvolume ioctls fail with EXDEV on a path whose
+  lookup crosses a mount, so an absolute path with `AT_FDCWD` breaks snapshot
+  and destroy. Pass the opened directory as `dirfd` and a name relative to it.
 - To tell a *registered but unusable* driver from an unregistered one, point podman
   at a fresh root: an unknown driver reports `driver not supported`, a registered
   one reports `prerequisites for driver not satisfied (wrong filesystem?)`.

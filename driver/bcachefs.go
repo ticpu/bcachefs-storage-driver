@@ -38,10 +38,9 @@ const (
 )
 
 // bchIoctlSubvolume matches struct bch_ioctl_subvolume from libbcachefs/bcachefs_ioctl.h.
-// The Dirfd field is int32 to accommodate AT_FDCWD (-100).
 type bchIoctlSubvolume struct {
 	Flags  uint32
-	Dirfd  int32
+	Dirfd  uint32
 	Mode   uint16
 	Pad    [3]uint16
 	DstPtr uint64
@@ -95,107 +94,72 @@ func Init(home string, options graphdriver.Options) (graphdriver.Driver, error) 
 	return &diffDriver{Driver: naive, proto: driver}, nil
 }
 
-// subvolCreate creates a new bcachefs subvolume at the specified absolute path.
-func subvolCreate(dstPath string) error {
-	if dstPath == "" {
-		return fmt.Errorf("destination path cannot be empty")
-	}
-
-	parentDir := filepath.Dir(dstPath)
-
-	fd, err := unix.Open(parentDir, unix.O_RDONLY|unix.O_DIRECTORY, 0)
+// subvolIoctl sends req for dst, and for src when non-empty, both named
+// relative to dir. bcachefs >= 1.40.2 fails with EXDEV any path whose
+// lookup crosses a mount, so absolute paths from AT_FDCWD are not usable.
+func subvolIoctl(req uintptr, flags uint32, dir, dst, src string) error {
+	fd, err := unix.Open(dir, unix.O_RDONLY|unix.O_DIRECTORY, 0)
 	if err != nil {
-		return fmt.Errorf("failed to open parent directory %s: %w", parentDir, err)
+		return fmt.Errorf("failed to open directory %s: %w", dir, err)
 	}
 	defer unix.Close(fd)
 
-	dstBytes := append([]byte(dstPath), 0)
-
+	dstBytes := append([]byte(dst), 0)
 	args := bchIoctlSubvolume{
-		Flags:  0,
-		Dirfd:  unix.AT_FDCWD,
+		Flags:  flags,
+		Dirfd:  uint32(fd),
 		Mode:   subvolCreateMode,
 		DstPtr: uint64(uintptr(unsafe.Pointer(&dstBytes[0]))),
-		SrcPtr: 0,
+	}
+	var srcBytes []byte
+	if src != "" {
+		srcBytes = append([]byte(src), 0)
+		args.SrcPtr = uint64(uintptr(unsafe.Pointer(&srcBytes[0])))
 	}
 
-	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), bchIoctlSubvolumeCreate,
-		uintptr(unsafe.Pointer(&args)))
-	runtime.KeepAlive(dstBytes)
-	if errno != 0 {
-		return fmt.Errorf("failed to create bcachefs subvolume %s: %w", dstPath, errno)
-	}
-	return nil
-}
-
-// subvolSnapshot creates a read-write snapshot of srcPath at dstPath.
-// Both paths must be absolute paths on the same bcachefs filesystem.
-func subvolSnapshot(srcPath, dstPath string) error {
-	if srcPath == "" {
-		return fmt.Errorf("source path cannot be empty")
-	}
-	if dstPath == "" {
-		return fmt.Errorf("destination path cannot be empty")
-	}
-
-	parentDir := filepath.Dir(dstPath)
-
-	fd, err := unix.Open(parentDir, unix.O_RDONLY|unix.O_DIRECTORY, 0)
-	if err != nil {
-		return fmt.Errorf("failed to open parent directory %s: %w", parentDir, err)
-	}
-	defer unix.Close(fd)
-
-	dstBytes := append([]byte(dstPath), 0)
-	srcBytes := append([]byte(srcPath), 0)
-
-	args := bchIoctlSubvolume{
-		Flags:  bchSubvolSnapshotCreate,
-		Dirfd:  unix.AT_FDCWD,
-		Mode:   subvolCreateMode,
-		DstPtr: uint64(uintptr(unsafe.Pointer(&dstBytes[0]))),
-		SrcPtr: uint64(uintptr(unsafe.Pointer(&srcBytes[0]))),
-	}
-
-	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), bchIoctlSubvolumeCreate,
-		uintptr(unsafe.Pointer(&args)))
+	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), req, uintptr(unsafe.Pointer(&args)))
 	runtime.KeepAlive(dstBytes)
 	runtime.KeepAlive(srcBytes)
 	if errno != 0 {
-		return fmt.Errorf("failed to create bcachefs snapshot from %s to %s: %w", srcPath, dstPath, errno)
+		return errno
 	}
 	return nil
 }
 
-// subvolDelete deletes a bcachefs subvolume.
-func subvolDelete(dirpath, name string) error {
+// subvolCreate creates a new bcachefs subvolume named name inside dir.
+func subvolCreate(dir, name string) error {
 	if name == "" {
 		return fmt.Errorf("subvolume name cannot be empty")
 	}
-
-	fullPath := filepath.Join(dirpath, name)
-
-	fd, err := unix.Open(dirpath, unix.O_RDONLY|unix.O_DIRECTORY, 0)
-	if err != nil {
-		return fmt.Errorf("failed to open directory %s: %w", dirpath, err)
+	if err := subvolIoctl(bchIoctlSubvolumeCreate, 0, dir, name, ""); err != nil {
+		return fmt.Errorf("failed to create bcachefs subvolume %s: %w", filepath.Join(dir, name), err)
 	}
-	defer unix.Close(fd)
+	return nil
+}
 
-	fullPathBytes := append([]byte(fullPath), 0)
-
-	args := bchIoctlSubvolume{
-		Flags:  0,
-		Dirfd:  unix.AT_FDCWD,
-		Mode:   subvolCreateMode,
-		DstPtr: uint64(uintptr(unsafe.Pointer(&fullPathBytes[0]))),
-		SrcPtr: 0,
+// subvolSnapshot creates a read-write snapshot of subvolume src as dst, both
+// named inside dir.
+func subvolSnapshot(dir, src, dst string) error {
+	if src == "" {
+		return fmt.Errorf("source name cannot be empty")
 	}
+	if dst == "" {
+		return fmt.Errorf("destination name cannot be empty")
+	}
+	if err := subvolIoctl(bchIoctlSubvolumeCreate, bchSubvolSnapshotCreate, dir, dst, src); err != nil {
+		return fmt.Errorf("failed to create bcachefs snapshot from %s to %s: %w",
+			filepath.Join(dir, src), filepath.Join(dir, dst), err)
+	}
+	return nil
+}
 
-	_, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), bchIoctlSubvolumeDestroy,
-		uintptr(unsafe.Pointer(&args)))
-	runtime.KeepAlive(fullPathBytes)
-	if errno != 0 {
-		return fmt.Errorf("failed to destroy bcachefs subvolume %s: %w", fullPath, errno)
+// subvolDelete deletes the bcachefs subvolume named name inside dir.
+func subvolDelete(dir, name string) error {
+	if name == "" {
+		return fmt.Errorf("subvolume name cannot be empty")
+	}
+	if err := subvolIoctl(bchIoctlSubvolumeDestroy, 0, dir, name, ""); err != nil {
+		return fmt.Errorf("failed to destroy bcachefs subvolume %s: %w", filepath.Join(dir, name), err)
 	}
 	return nil
 }
@@ -247,7 +211,7 @@ func (d *Driver) Create(id, parent string, opts *graphdriver.CreateOpts) error {
 	}
 
 	if parent == "" {
-		if err := subvolCreate(filepath.Join(subvolumes, id)); err != nil {
+		if err := subvolCreate(subvolumes, id); err != nil {
 			return err
 		}
 		if err := os.Chmod(filepath.Join(subvolumes, id), defaultPerms); err != nil {
@@ -262,7 +226,7 @@ func (d *Driver) Create(id, parent string, opts *graphdriver.CreateOpts) error {
 		if !st.IsDir() {
 			return fmt.Errorf("%s: not a directory", parentDir)
 		}
-		if err := subvolSnapshot(parentDir, filepath.Join(subvolumes, id)); err != nil {
+		if err := subvolSnapshot(subvolumes, parent, id); err != nil {
 			return err
 		}
 	}

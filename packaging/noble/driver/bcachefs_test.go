@@ -17,7 +17,7 @@ func TestBcachefsSubvolumeOperations(t *testing.T) {
 	testDir := filepath.Join(testRoot, "test-subvol")
 
 	t.Run("CreateSubvolume", func(t *testing.T) {
-		err := subvolCreate(testDir)
+		err := subvolCreate(testRoot, "test-subvol")
 		if err != nil {
 			t.Fatalf("Failed to create subvolume: %v", err)
 		}
@@ -29,7 +29,7 @@ func TestBcachefsSubvolumeOperations(t *testing.T) {
 
 	t.Run("CreateSnapshot", func(t *testing.T) {
 		snapshotDir := filepath.Join(testRoot, "test-snapshot")
-		err := subvolSnapshot(testDir, snapshotDir)
+		err := subvolSnapshot(testRoot, "test-subvol", "test-snapshot")
 		if err != nil {
 			t.Fatalf("Failed to create snapshot: %v", err)
 		}

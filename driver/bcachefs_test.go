@@ -34,7 +34,7 @@ func TestBcachefsSubvolumeOperations(t *testing.T) {
 	testDir := filepath.Join(root, "test-subvol")
 
 	t.Run("CreateSubvolume", func(t *testing.T) {
-		err := subvolCreate(testDir)
+		err := subvolCreate(root, "test-subvol")
 		if err != nil {
 			t.Fatalf("Failed to create subvolume: %v", err)
 		}
@@ -46,7 +46,7 @@ func TestBcachefsSubvolumeOperations(t *testing.T) {
 
 	t.Run("CreateSnapshot", func(t *testing.T) {
 		snapshotDir := filepath.Join(root, "test-snapshot")
-		err := subvolSnapshot(testDir, snapshotDir)
+		err := subvolSnapshot(root, "test-subvol", "test-snapshot")
 		if err != nil {
 			t.Fatalf("Failed to create snapshot: %v", err)
 		}
@@ -82,7 +82,7 @@ func TestDeepSnapshotChain(t *testing.T) {
 	const depth = 20
 
 	base := filepath.Join(root, "chain-base")
-	if err := subvolCreate(base); err != nil {
+	if err := subvolCreate(root, "chain-base"); err != nil {
 		t.Fatalf("create base: %v", err)
 	}
 	defer func() {
@@ -112,12 +112,12 @@ func TestDeepSnapshotChain(t *testing.T) {
 		t.Fatalf("symlink: %v", err)
 	}
 
-	prev := base
+	prev := "chain-base"
 	for i := 1; i <= depth; i++ {
 		name := fmt.Sprintf("chain-%d", i)
 		snapPath := filepath.Join(root, name)
 
-		if err := subvolSnapshot(prev, snapPath); err != nil {
+		if err := subvolSnapshot(root, prev, name); err != nil {
 			t.Fatalf("snapshot %d (%s -> %s): %v", i, prev, snapPath, err)
 		}
 
@@ -145,7 +145,7 @@ func TestDeepSnapshotChain(t *testing.T) {
 			t.Fatalf("layer %d: write layer file: %v", i, err)
 		}
 
-		prev = snapPath
+		prev = name
 	}
 
 	last := filepath.Join(root, fmt.Sprintf("chain-%d", depth))
