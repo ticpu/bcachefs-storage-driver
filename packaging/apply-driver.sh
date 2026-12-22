@@ -83,6 +83,8 @@ case "$sig" in
         full=changes_full.go ;;
     'func walkchunk(root *os.Root, fsPath string, fi os.FileInfo, rootFI *FileInfo) error {')
         full=changes_full_root164.go ;;
+    'func walkchunk(rootFI *FileInfo, fsPath string, parentRoot *os.Root, fsBasename string, fi os.FileInfo, rootCache *rootlookupcache.Cache) error {')
+        full=changes_full_linux.go ;;
     *)
         echo "unknown walkchunk in $changes: ${sig:-<none>}" >&2
         exit 1 ;;

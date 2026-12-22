@@ -66,9 +66,10 @@ signature in the target's `pkg/archive/changes_linux.go`. `changes_full.go` is
 for the path-based form up to 1.64.0: it walks absolute paths and predates the
 os.Root API. `changes_full_root164.go` is for 1.64.1's `walkchunk(root *os.Root,
 ...)`, and registers entries through it, inheriting the xattr, symlink and
-capability-root-ID handling. An unknown signature fails `apply-driver.sh`
-rather than falling back to the standalone walker, which would silently drop
-that handling.
+capability-root-ID handling. `changes_full_linux.go` does the same through the
+1.65 form, which adds a `rootlookupcache` parent handle per entry. An unknown
+signature fails `apply-driver.sh` rather than falling back to the standalone
+walker, which would silently drop that handling.
 
 Everything the driver stubs out is a no-op with the right shape: `Dedup()` →
 empty `DedupResult`, `DeferredRemove()` → delegates to `Remove()`,
@@ -239,6 +240,9 @@ sudo BCACHEFS_TEST_ROOT=... go test -v -run TestGraph ./drivers/bcachefs/...
 The subvolume ioctls need no privileges; it is `Init()`'s `mount.MakePrivate` and
 `chrootarchive` that make the `TestGraph*` set root-only. Hence the `-run` filter
 on the first line — an unfiltered run picks those up and fails on the bind mount.
+Without sudo, a user and mount namespace is enough for them: build with
+`go test -c -o scratch/bcachefs.test ./drivers/bcachefs/` and run it under
+`unshare -rm`.
 
 Tests only build against storage >= 1.62 (see the version matrix), so run them
 from a tree at that level or newer.

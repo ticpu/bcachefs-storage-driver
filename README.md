@@ -40,7 +40,7 @@ patched storage library is not enough — podman must be recompiled against it.*
 | Debian 13 (trixie) | 1.57.2 | `github.com/containers/storage` | no | no |
 | Ubuntu 26.04 (resolute) | 1.61.0 | `go.podman.io/storage` | yes | no |
 | Arch (podman 6.1.x) | 1.64.1 | `go.podman.io/storage` | yes | yes |
-| container-libs `main` | 1.64.1 | `go.podman.io/storage` | yes | yes |
+| container-libs `main` | 1.66.0-dev | `go.podman.io/storage` | yes | yes |
 
 Every target ships for x86_64 and aarch64; Arch's aarch64 build is Arch Linux ARM.
 
