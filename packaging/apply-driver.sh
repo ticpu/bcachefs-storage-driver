@@ -74,14 +74,19 @@ else
     echo "apply-driver: storage has no DeferredRemove, omitting deferredremove.go"
 fi
 
-# storage 1.64.1 rewrote its walker to take an *os.Root and normalize the root ID
-# inside v3 security.capability xattrs. Where that walkchunk exists the full-tree
-# diff reuses it and inherits both; older trees get the standalone walker, which
-# predates the os.Root API their Go toolchains may not have either.
-full=changes_full.go
-if grep -qF 'func walkchunk(root *os.Root' "$src/pkg/archive/changes_linux.go"; then
-    full=changes_full_linux.go
-fi
+# One walker file per walkchunk signature. An unknown signature is an error:
+# falling back to the standalone walker would drop upstream's xattr handling.
+changes="$src/pkg/archive/changes_linux.go"
+sig=$(awk '/^func walkchunk\(/ { print; exit }' "$changes")
+case "$sig" in
+    'func walkchunk(path string, fi os.FileInfo, dir string, root *FileInfo) error {')
+        full=changes_full.go ;;
+    'func walkchunk(root *os.Root, fsPath string, fi os.FileInfo, rootFI *FileInfo) error {')
+        full=changes_full_root164.go ;;
+    *)
+        echo "unknown walkchunk in $changes: ${sig:-<none>}" >&2
+        exit 1 ;;
+esac
 [[ -f "$driver/$full" ]] || { echo "missing $driver/$full" >&2; exit 1; }
 echo "apply-driver: installing $full"
 install -m 0644 "$driver/$full" "$src/pkg/archive/"

@@ -61,13 +61,14 @@ The target is the authority, so there is no per-distro flag to keep in sync, and
 either mistake is a loud compile error (missing method → does not satisfy
 `ProtoDriver`; stray method → undefined type or package).
 
-The full-tree diff is chosen the same way, by grepping the target's
-`pkg/archive/changes_linux.go` for the `*os.Root` form of `walkchunk`. Where it
-exists — 1.64.1 and up — `changes_full_linux.go` registers entries through it and
-inherits the xattr, symlink and capability-root-ID handling instead of repeating
-it. Older targets get `changes_full.go`, which walks absolute paths and predates
-both that walker and the os.Root API. Exactly one of the pair installs, so unlike
-the optional methods a missing file is an error in either branch.
+The full-tree diff is chosen the same way, by matching the exact `walkchunk`
+signature in the target's `pkg/archive/changes_linux.go`. `changes_full.go` is
+for the path-based form up to 1.64.0: it walks absolute paths and predates the
+os.Root API. `changes_full_root164.go` is for 1.64.1's `walkchunk(root *os.Root,
+...)`, and registers entries through it, inheriting the xattr, symlink and
+capability-root-ID handling. An unknown signature fails `apply-driver.sh`
+rather than falling back to the standalone walker, which would silently drop
+that handling.
 
 Everything the driver stubs out is a no-op with the right shape: `Dedup()` →
 empty `DedupResult`, `DeferredRemove()` → delegates to `Remove()`,
@@ -203,7 +204,7 @@ read-only and needs no checkout of the distro trees.
 3. **`changes_full.go` drift.** The legacy variant mirrors the pre-1.64.1
    `walkchunk` in `pkg/archive/changes_linux.go`; upstream churn there is
    invisible to the compiler. Read both when upstream touches `pkg/archive`.
-   `changes_full_linux.go` calls that walkchunk instead, so the compiler covers
+   The os.Root variants call upstream's walkchunk instead, so the compiler covers
    it.
 4. **Distro versions.** `curl -sS 'https://sources.debian.org/api/src/<pkg>/'`
    for Debian and Ubuntu source versions (`podman`,
